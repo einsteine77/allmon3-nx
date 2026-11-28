@@ -111,8 +111,8 @@ Your settings and transmission log are kept.
 | `--no-repeaters` | Turn the nearby-repeaters panel off |
 | `--live-sec N` | Seconds between live "active now" checks (default 20) |
 | `--directory-min N` | Minutes between repeater directory refreshes (default 30) |
-| `--meter-url URL` | Where the deviation meter runs on this node (default `http://127.0.0.1:8088`) |
-| `--meter-link URL` | Address for the "open the full meter" link (default `http://<node>:8088`) |
+| `--meter-url URL` | Where the deviation meter runs on this node (default: found automatically from the meter's settings, then ports 8090 and 8088) |
+| `--meter-link URL` | Address for the "open the full meter" link (default `http://<node>:<meter port>`) |
 | `--yes` | Don't ask questions; use options and saved settings only |
 | `--uninstall` | Put the stock Allmon3 page back and remove the service |
 
@@ -120,13 +120,14 @@ Run `bash install.sh` again with new options at any time to change settings.
 
 ### Page settings (`nx/config.json`)
 
-The installer writes `/usr/share/allmon3/nx/config.json`. You can add your own keys there; the installer only updates `homeCallsign` and `meterPublicUrl` and keeps everything else.
+The installer writes `/usr/share/allmon3/nx/config.json`. You can add your own keys there; the installer only updates `homeCallsign`, `meterPublicUrl` and `meterPort` and keeps everything else.
 
 | Key | Default | Meaning |
 |---|---|---|
 | `primaryNode` | the meter's node, or the first node | Node that gets the full-width card |
 | `homeCallsign` | `""` | Callsign highlighted in the repeater list |
-| `meterPublicUrl` | `http://<node>:8088` | "Open the full meter" link |
+| `meterPublicUrl` | `http://<node>:<meterPort>` | "Open the full meter" link |
+| `meterPort` | found by the installer | The meter's own web port |
 | `meterWarnKhz` / `meterLimitKhz` / `meterMaxKhz` | `4.5` / `5` / `6` | Deviation colors (amber / red) and bar full scale |
 | `panelsOpen` | `false` | Start Allmon3's per-node panels expanded |
 | `panelMaxHeight` | `380` | Height in pixels of those panels before they scroll |
@@ -148,7 +149,7 @@ This puts the stock Allmon3 page back and removes the service and Apache setting
 ```
 browser ── /allmon3/                 index.html + nx/  (this project)
         ── /allmon3/master/*, ws/*   Allmon3 service (stock API: node status, commands, login)
-        ── /allmon3/meter/*          Apache proxy → ASL3 Deviation Meter on :8088 (optional)
+        ── /allmon3/meter/*          Apache proxy → ASL3 Deviation Meter, usually :8090 (optional)
         ── /allmon3/nx/*.json        files written by nx-feedline (transmission log, nearby repeaters)
 
 nx-feedline (systemd, runs as www-data)
@@ -163,7 +164,7 @@ The repeater data is fetched by the node rather than the browser, because the Fe
 
 **The page still looks like stock Allmon3.** Hard-refresh with Ctrl+F5. If an `apt upgrade` updated Allmon3, run `bash install.sh` again.
 
-**No meter, Listen live or transmission log.** These need the [ASL3 Deviation Meter](https://github.com/einsteine77/asl3-deviation-meter). Check that it answers on the node with `curl -s http://127.0.0.1:8088/api/status`, then run `bash install.sh` again. The installer reports whether the meter, the proxy and the live stream are working.
+**No meter, Listen live or transmission log.** These need the [ASL3 Deviation Meter](https://github.com/einsteine77/asl3-deviation-meter). Check that it answers on the node with `curl -s http://127.0.0.1:8090/api/status` (use your meter's port if you changed it), then run `bash install.sh` again. The installer reports whether the meter, the proxy and the live stream are working.
 
 **The meter updates slowly.** The installer prints `live stream not flowing` when the web server buffers the meter's live stream. The page then polls instead, which still works. With Apache, the installer's `flushpackets=on` setting normally prevents this. With nginx, add `proxy_buffering off;` to the `/allmon3/meter/` location.
 

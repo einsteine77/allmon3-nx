@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 — 2026-11-28
+
+- The installer now finds the ASL3 Deviation Meter automatically: it reads the meter's port from `/etc/m444-meter.json`, then tries 8090 (the meter's default) and 8088. Before, it only looked on 8088, so a standard meter install wasn't found.
+
 ## 1.0.0 — 2026-11-28
 
 First public release.

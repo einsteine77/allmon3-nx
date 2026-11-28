@@ -31,8 +31,9 @@ Nearby repeaters panel (Feedline Labs directory, optional):
   --directory-min N      minutes between directory refreshes (default 30)
 
 ASL3 Deviation Meter (optional, separate project):
-  --meter-url URL        where the meter runs on this node (default http://127.0.0.1:8088)
-  --meter-link URL       link for "open the full meter" (default http://<node>:8088)
+  --meter-url URL        where the meter runs on this node (default: found automatically
+                         from /etc/m444-meter.json, then ports 8090 and 8088)
+  --meter-link URL       link for "open the full meter" (default http://<node>:<meter port>)
 
 Other:
   --yes                  don't ask questions (use flags and saved settings only)
@@ -51,7 +52,7 @@ die()  { printf '\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
 # ---------------------------------------------------------------- settings
 NX_LOCATION=""; NX_AREA_NAME=""; NX_RADIUS_MI=40; NX_CALLSIGN=""
 NX_LIVE_SEC=20; NX_DIRECTORY_MIN=30
-NX_METER_URL="http://127.0.0.1:8088"; NX_METER_LINK=""
+NX_METER_URL=""; NX_METER_LINK=""     # empty meter URL = find it automatically
 NX_REPEATERS=""        # "on" / "off"; empty = not decided yet
 # shellcheck disable=SC1090
 [ -f "$CONF" ] && . "$CONF"
@@ -162,6 +163,19 @@ NX_METER_URL="$NX_METER_URL"
 NX_METER_LINK="$NX_METER_LINK"
 EOF
 
+# ---------------------------------------------------------------- find the meter
+METER_URL="$NX_METER_URL"
+if [ -z "$METER_URL" ]; then
+  port="$(python3 -c 'import json;print(int(json.load(open("/etc/m444-meter.json")).get("http_port",0)))' 2>/dev/null || echo 0)"
+  for p in $port 8090 8088; do
+    [ "$p" = 0 ] && continue
+    if curl -fsS -m 2 -o /dev/null "http://127.0.0.1:$p/api/status" 2>/dev/null; then METER_URL="http://127.0.0.1:$p"; break; fi
+  done
+  [ -z "$METER_URL" ] && METER_URL="http://127.0.0.1:${port/#0/8090}"
+fi
+METER_PORT="$(sed -n 's#.*:\([0-9][0-9]*\)/*$#\1#p' <<<"$METER_URL")"
+[ -z "$METER_PORT" ] && METER_PORT=8090
+
 # ---------------------------------------------------------------- web files
 say "Installing the console into $WEB"
 if ! grep -q 'Allmon3 "NX" console' "$WEB/index.html" 2>/dev/null; then
@@ -174,15 +188,16 @@ install -m 0644 "$HERE/index.html" "$WEB/index.html"
 for f in "$HERE"/nx/*; do install -m 0644 "$f" "$WEB/nx/"; done
 
 # nx/config.json: update only the keys this installer manages, keep anything you added
-python3 - "$WEB/nx/config.json" "$NX_CALLSIGN" "$NX_METER_LINK" <<'PY'
+python3 - "$WEB/nx/config.json" "$NX_CALLSIGN" "$NX_METER_LINK" "$METER_PORT" <<'PY'
 import json, os, sys
-path, call, link = sys.argv[1:4]
+path, call, link, port = sys.argv[1:5]
 try:
     cfg = json.load(open(path))
 except Exception:
     cfg = {}
 cfg["homeCallsign"] = call
 cfg["meterPublicUrl"] = link
+cfg["meterPort"] = int(port)
 tmp = path + ".tmp"
 with open(tmp, "w") as f:
     json.dump(cfg, f, indent=2)
@@ -191,7 +206,7 @@ os.replace(tmp, path)
 PY
 
 # ---------------------------------------------------------------- web server
-METER_PROXY_TARGET="${NX_METER_URL%/}/"
+METER_PROXY_TARGET="${METER_URL%/}/"
 if [ -d /etc/apache2 ]; then
   say "Apache: meter proxy /allmon3/meter/ -> $METER_PROXY_TARGET"
   cat > /etc/apache2/conf-available/allmon3-nx.conf <<EOF
@@ -222,7 +237,7 @@ say "Background service nx-feedline"
 systemctl disable --now nx-repeaters.timer >/dev/null 2>&1 || true
 rm -f /etc/systemd/system/nx-repeaters.service /etc/systemd/system/nx-repeaters.timer /usr/local/bin/nx-repeaters.py
 install -m 0755 "$HERE/nx-feedline.py" /usr/local/bin/nx-feedline.py
-ARGS="--dir $WEB/nx --meter-url $NX_METER_URL --live-sec $NX_LIVE_SEC --directory-min $NX_DIRECTORY_MIN"
+ARGS="--dir $WEB/nx --meter-url $METER_URL --live-sec $NX_LIVE_SEC --directory-min $NX_DIRECTORY_MIN"
 if [ "$NX_REPEATERS" = on ]; then
   ARGS="$ARGS --center $NX_LOCATION --radius-mi $NX_RADIUS_MI"
   [ -n "$NX_AREA_NAME" ] && ARGS="$ARGS --name \"$NX_AREA_NAME\""
@@ -258,8 +273,8 @@ journalctl -u nx-feedline.service -n 3 --no-pager -o cat 2>/dev/null | sed 's/^/
 # ---------------------------------------------------------------- meter check
 say "Checking for the ASL3 Deviation Meter"
 fetch_local() { curl -fsS -m 3 "http://127.0.0.1$1" 2>/dev/null || curl -fsSk -m 3 "https://127.0.0.1$1" 2>/dev/null; }
-if curl -fsS -m 3 -o /dev/null "${NX_METER_URL%/}/api/status" 2>/dev/null; then
-  note "meter found at $NX_METER_URL"
+if curl -fsS -m 3 -o /dev/null "${METER_URL%/}/api/status" 2>/dev/null; then
+  note "meter found at $METER_URL"
   if fetch_local /allmon3/meter/api/status >/dev/null; then note "meter proxy OK"; else warn "meter proxy not answering (check: apache2ctl -S)"; fi
   S="$( { timeout 3 curl -sN http://127.0.0.1/allmon3/meter/api/stream 2>/dev/null || timeout 3 curl -sNk https://127.0.0.1/allmon3/meter/api/stream 2>/dev/null || true; } | head -c 300 || true)"
   case "$S" in *data:*) note "live stream OK" ;; *) warn "live stream not flowing through the web server (the console falls back to polling)" ;; esac

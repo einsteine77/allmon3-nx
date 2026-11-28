@@ -14,12 +14,13 @@
 // Settings (override any of these in nx/config.json)
 // ---------------------------------------------------------------------------
 const CFG = {
-  meterUrl: "meter/",                 // proxied to http://localhost:8088/
+  meterUrl: "meter/",                 // proxied by Apache to the meter (install.sh)
   meterNode: null,                    // null = use the node the meter reports
   meterMaxKhz: 6,                     // full-scale of the deviation bar
   meterWarnKhz: 4.5,                  // amber from here
   meterLimitKhz: 5,                   // red from here (wideband FM)
-  meterPublicUrl: "",                 // "open full meter" link; "" = http://<this host>:8088/
+  meterPublicUrl: "",                 // "open full meter" link; "" = http://<this host>:<meterPort>/
+  meterPort: 8090,                    // the meter's own web port (install.sh fills this in)
   repeatersUrl: "nx/repeaters.json",
   repeatersRefreshMs: 5 * 60 * 1000,
   activityUrl: "nx/activity.json",     // live RF activity, written every 10 s by nx-feedline on the node
@@ -182,7 +183,7 @@ async function boot() {
     if (cfg.ok) Object.assign(CFG, await cfg.json());
   } catch {}
   if (window.NX_CONFIG) Object.assign(CFG, window.NX_CONFIG);
-  if (!CFG.meterPublicUrl) CFG.meterPublicUrl = `http://${location.hostname}:8088`;
+  if (!CFG.meterPublicUrl) CFG.meterPublicUrl = `http://${location.hostname}:${CFG.meterPort || 8090}`;
   CFG.meterPublicUrl = CFG.meterPublicUrl.replace(/\/+$/, "");
 
   try {
