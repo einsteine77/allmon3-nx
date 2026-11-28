@@ -1,0 +1,10 @@
+# runtime data written on the node — never part of the repo
+nx/config.json
+nx/repeaters.json
+nx/activity.json
+nx/txlog.json
+__pycache__/
+*.pyc
+*.tar.gz
+*.zip
+.DS_Store

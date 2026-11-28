@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<!--
+  Allmon3 "NX" console — a modern front end for Allmon3 (ASL3).
+  Talks to the stock Allmon3 daemon API (master/*, ws/<statport>).
+  https://github.com/einsteine77/allmon3-nx — AGPL-3.0. Allmon3 itself is (C) AllStarLink, AGPL-3.0.
+  This page replaces Allmon3's index.html; install.sh keeps the original as classic.html.
+-->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>Allmon3</title>
+<link rel="icon" id="favicon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nx/app.css?v=10">
+<link rel="stylesheet" href="nx/custom.css" onerror="this.remove()">
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="side" id="side">
+    <a class="brand" id="home-link" href="index.html">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><path d="M16 3l3.4 8.6L28 13l-6.6 5.6L23.6 28 16 23.2 8.4 28l2.2-9.4L4 13l8.6-1.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="16" cy="15.5" r="2.6" fill="currentColor"/></svg>
+      </span>
+      <span class="brand-text"><b>Allmon</b><i>NX</i></span>
+    </a>
+
+    <div class="side-label">Nodes</div>
+    <nav id="nav" class="nav"></nav>
+
+    <div class="side-foot">
+      <div id="auth-box"></div>
+      <div class="side-meta">
+        <button class="icon-btn" id="theme-btn" title="Toggle light/dark (T)" aria-label="Toggle theme">
+          <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
+        <button class="icon-btn" id="density-btn" title="Compact rows (D)" aria-label="Toggle density">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <a class="icon-btn" href="classic.html" title="Classic Allmon3 view" aria-label="Classic view">
+          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </a>
+      </div>
+      <div class="side-ver">Allmon3 NX <span id="ver">1.0.0</span></div>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <!-- Main -->
+  <div class="main">
+    <header class="top">
+      <button class="icon-btn menu-btn" id="menu-btn" aria-label="Open navigation">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="top-title">
+        <img id="header-logo" class="header-logo" alt="" hidden>
+        <h1 id="title">Allmon3</h1>
+      </div>
+      <div class="top-tools">
+        <label class="search">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="search" type="search" placeholder="Filter connections…" autocomplete="off" spellcheck="false">
+          <kbd>/</kbd>
+        </label>
+        <div class="onair" id="onair" role="status" aria-live="polite" title="Lights red while the repeater is keyed">
+          <span class="onair-lamp"><span>ON AIR</span></span>
+          <span class="onair-meta"><b id="onair-side">STANDBY</b><span id="onair-who">Repeater idle</span></span>
+          <span class="onair-timer" id="onair-timer"></span>
+        </div>
+        <div class="listen" id="listen-box" hidden>
+          <button class="listen-btn" id="listen-btn" type="button" aria-pressed="false" title="Listen to the repeater live">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w1" d="M16 8.5a5 5 0 0 1 0 7"/><path class="w2" d="M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+            <span>Listen live</span>
+          </button>
+          <span class="listen-more">
+            <input type="range" id="listen-vol" min="0" max="2" step="0.05" value="1" aria-label="Volume">
+            <small id="listen-note"></small>
+          </span>
+        </div>
+        <div class="clock" title="Local / UTC">
+          <span id="clk-local">--:--:--</span>
+          <span class="clock-utc" id="clk-utc">--:--Z</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <section class="dash" id="dash"></section>
+      <aside class="rail" id="rail">
+        <div class="rail-card">
+          <div class="rail-head">
+            <h2>Recent transmissions</h2>
+            <span class="rail-sub" id="feed-sub">from the meter</span>
+          </div>
+          <ol class="feed" id="feed"><li class="feed-empty">Waiting for the meter…</li></ol>
+        </div>
+        <div class="rail-card legend-card">
+          <ul class="legend">
+            <li><i class="sw sw-idle"></i>Idle</li>
+            <li><i class="sw sw-local"></i>RX local RF</li>
+            <li><i class="sw sw-net"></i>TX network</li>
+            <li><i class="sw sw-tele"></i>Telemetry</li>
+            <li><i class="sw sw-remote"></i>Remote keyed</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+    <div class="area-row" id="area-row"></div>
+    <footer class="foot"><span class="foot-keys">Click a connection to preselect it for link commands · <kbd>/</kbd> filter · <kbd>T</kbd> theme · <kbd>D</kbd> density</span><span>Allmon3 © AllStarLink · distributed under the <a href="https://raw.githubusercontent.com/AllStarLink/Allmon3/develop/LICENSE" target="_blank" rel="noopener">AGPLv3</a></span></footer>
+  </div>
+</div>
+
+<!-- Modal shell -->
+<dialog id="modal" class="modal">
+  <form method="dialog" class="modal-x"><button aria-label="Close">×</button></form>
+  <h3 id="modal-title"></h3>
+  <div id="modal-body"></div>
+</dialog>
+
+<div id="toasts" class="toasts"></div>
+
+<script>if (/[?&]demo\b/.test(location.search)) document.write('<script src="nx/demo.js?v=10"><\/script>');</script>
+<script src="nx/app.js?v=10"></script>
+</body>
+</html>
