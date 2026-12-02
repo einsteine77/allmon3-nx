@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 — 2026-12-02
+
+- Fixed: the classic Allmon3 page (`/allmon3/classic.html`) showed no node status. Allmon3's `js/index.js` builds its websocket address by removing `index.html` from the page address, so under another file name it connected to the wrong place. `classic.html` now loads a corrected copy of that script (the address is worked out from whatever the page is called), and its sidebar node links stay on `classic.html` instead of jumping to the NX page. Allmon3's own files are not modified, so this survives Allmon3 updates. Found by N2UGS.
+- The installer keeps an untouched copy of the stock page (`classic.stock.html`), rebuilds `classic.html` from it on every run, and restores it on `--uninstall`.
+
 ## 1.0.1 — 2026-11-28
 
 - The installer now finds the ASL3 Deviation Meter automatically: it reads the meter's port from `/etc/m444-meter.json`, then tries 8090 (the meter's default) and 8088. Before, it only looked on 8088, so a standard meter install wasn't found.

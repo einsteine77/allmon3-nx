@@ -82,7 +82,7 @@ bash install.sh --yes --location 42.8864,-78.8784 --name "Buffalo, NY" --radius 
 
 ### What the installer does
 
-1. Saves the stock Allmon3 page as `/usr/share/allmon3/classic.html`, plus a timestamped backup
+1. Saves the stock Allmon3 page, plus a timestamped backup, and keeps it available at `/allmon3/classic.html`. Allmon3's scripts expect the page to be named `index.html`, so `classic.html` loads corrected copies of two of them from `nx/`; Allmon3's own files are never changed.
 2. Copies the console into `/usr/share/allmon3` (`index.html` and the `nx/` folder)
 3. Adds an Apache proxy at `/allmon3/meter/` so the page can reach the deviation meter, if you have one. Its live stream and audio are passed through unbuffered.
 4. Installs a small background service, `nx-feedline`, which saves the transmission log and, if you set a location, keeps the nearby-repeaters list current

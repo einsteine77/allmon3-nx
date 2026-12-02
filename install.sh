@@ -96,7 +96,12 @@ done
 # ---------------------------------------------------------------- uninstall
 if [ "$ACTION" = uninstall ]; then
   say "Uninstalling Allmon3 NX"
-  if [ -f "$WEB/classic.html" ]; then cp "$WEB/classic.html" "$WEB/index.html"; note "stock Allmon3 page restored"; fi
+  if [ -f "$WEB/classic.stock.html" ]; then cp "$WEB/classic.stock.html" "$WEB/index.html"; note "stock Allmon3 page restored"
+  elif [ -f "$WEB/classic.html" ]; then
+    # older installs: undo the script swap if there is one
+    sed -E 's#nx/classic-index\.js#js/index.js#; s#nx/classic-functions\.js#js/functions.js#' "$WEB/classic.html" > "$WEB/index.html"
+    note "stock Allmon3 page restored"
+  fi
   systemctl disable --now nx-feedline.service nx-repeaters.timer >/dev/null 2>&1 || true
   rm -f /etc/systemd/system/nx-feedline.service /etc/systemd/system/nx-repeaters.service /etc/systemd/system/nx-repeaters.timer
   rm -f /usr/local/bin/nx-feedline.py /usr/local/bin/nx-repeaters.py
@@ -178,14 +183,40 @@ METER_PORT="$(sed -n 's#.*:\([0-9][0-9]*\)/*$#\1#p' <<<"$METER_URL")"
 
 # ---------------------------------------------------------------- web files
 say "Installing the console into $WEB"
+# classic.stock.html = an untouched copy of Allmon3's own page (refreshed whenever an
+# Allmon3 update has put the stock page back in index.html)
 if ! grep -q 'Allmon3 "NX" console' "$WEB/index.html" 2>/dev/null; then
-  cp "$WEB/index.html" "$WEB/classic.html"
+  cp "$WEB/index.html" "$WEB/classic.stock.html"
   cp "$WEB/index.html" "$WEB/index.html.stock.$(date +%Y%m%d%H%M%S)"
-  note "stock page saved as classic.html"
+  note "stock page saved"
+elif [ ! -f "$WEB/classic.stock.html" ] && [ -f "$WEB/classic.html" ] && ! grep -q 'nx/classic-' "$WEB/classic.html"; then
+  cp "$WEB/classic.html" "$WEB/classic.stock.html"        # installs from before 1.0.2
 fi
 install -d -m 0755 "$WEB/nx"
 install -m 0644 "$HERE/index.html" "$WEB/index.html"
 for f in "$HERE"/nx/*; do install -m 0644 "$f" "$WEB/nx/"; done
+
+# classic.html: the stock page under another name. Allmon3's scripts assume the page is
+# index.html (websocket path, sidebar node links), so classic.html loads corrected copies
+# of those two scripts from nx/. Allmon3's own files are never modified.
+if [ -f "$WEB/classic.stock.html" ]; then
+  cp "$WEB/classic.stock.html" "$WEB/classic.html"
+  if [ -f "$WEB/js/index.js" ]; then
+    sed -E 's#window\.location\.pathname\.replace\("[^"]*\.html", ""\)#window.location.pathname.replace(/[^/]*$/, "")#' \
+      "$WEB/js/index.js" > "$WEB/nx/classic-index.js"
+    if grep -q 'replace(/\[^/\]\*\$/, "")' "$WEB/nx/classic-index.js"; then
+      sed -i -E 's#(src=")js/index\.js#\1nx/classic-index.js#' "$WEB/classic.html"
+    else
+      warn "this Allmon3 version's js/index.js looks different; classic.html left as stock"
+    fi
+  fi
+  if [ -f "$WEB/js/functions.js" ] && grep -q 'const pageName = "index.html";' "$WEB/js/functions.js"; then
+    sed 's#const pageName = "index.html";#const pageName = "classic.html";#' "$WEB/js/functions.js" > "$WEB/nx/classic-functions.js"
+    sed -i -E 's#(src=")js/functions\.js#\1nx/classic-functions.js#' "$WEB/classic.html"
+  fi
+  chmod 0644 "$WEB/classic.html" "$WEB/nx/classic-"*.js 2>/dev/null || true
+  note "classic Allmon3 page: /allmon3/classic.html"
+fi
 
 # nx/config.json: update only the keys this installer manages, keep anything you added
 python3 - "$WEB/nx/config.json" "$NX_CALLSIGN" "$NX_METER_LINK" "$METER_PORT" <<'PY'
