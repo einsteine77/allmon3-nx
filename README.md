@@ -187,3 +187,7 @@ Built by N2UGS. Bug reports and suggestions are welcome as GitHub issues.
 ## License
 
 [GNU Affero General Public License v3.0](LICENSE), the same license as Allmon3.
+
+---
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jmedinacs)
